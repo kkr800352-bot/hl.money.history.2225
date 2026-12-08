@@ -1,0 +1,2271 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HL ငွေစာရင်းမှတ်တမ်း</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+Myanmar:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================
+1. THEME VARIABLES (LIGHT & DARK MODE)
+       ========================================= */
+    :root {
+      --app-bg: #ffffff;
+      --text-color: #000000;
+      --text-muted: rgba(0, 0, 0, 0.65);
+      --glass-surface: rgba(255, 255, 255, 0.78);
+      --glass-card-bg: rgba(255, 255, 255, 0.85);
+      --glass-input-bg: rgba(243, 244, 246, 0.88);
+      --glass-border: rgba(0, 0, 0, 0.14);
+      --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+      --nav-bg: rgba(248, 250, 252, 0.92);
+      --nav-bubble-bg: #e5e7eb;
+      --orb-opacity: 0.25;
+      --table-header-bg: rgba(250, 204, 21, 0.35);
+      --calc-dark-btn: rgba(243, 244, 246, 0.95);
+      --calc-gray-btn: rgba(229, 231, 235, 0.95);
+    }
+
+    body.dark-mode {
+      --app-bg: #000000;
+      --text-color: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.7);
+      --glass-surface: rgba(18, 18, 20, 0.85);
+      --glass-card-bg: rgba(28, 28, 32, 0.88);
+      --glass-input-bg: rgba(38, 38, 44, 0.9);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.12);
+      --nav-bg: rgba(22, 22, 26, 0.94);
+      --nav-bubble-bg: #27272a;
+      --orb-opacity: 0.18;
+      --table-header-bg: rgba(250, 204, 21, 0.28);
+      --calc-dark-btn: rgba(39, 39, 42, 0.95);
+      --calc-gray-btn: rgba(63, 63, 70, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', 'Noto Sans Myanmar', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--app-bg);
+      color: var(--text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+    }
+
+    /* =========================================
+2. AMBIENT LIQUID BACKGROUND ORBS
+       ========================================= */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: var(--orb-opacity);
+      animation: floatOrb 12s infinite alternate ease-in-out;
+    }
+    .orb-1 { width: 320px; height: 320px; background: #facc15; top: -60px; left: -60px; }
+    .orb-2 { width: 280px; height: 280px; background: #fb923c; bottom: 5%; right: -50px; animation-delay: -4s; }
+    .orb-3 { width: 240px; height: 240px; background: #38bdf8; top: 45%; left: 20%; animation-delay: -8s; }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(25px, -30px) scale(1.12); }
+    }
+
+    /* =========================================
+3. MAIN LIQUID GLASS SHELL
+       ========================================= */
+    .glass-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100vh;
+      max-height: 860px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+
+    @media (min-width: 480px) {
+      .glass-shell {
+        height: 92vh;
+        border-radius: 40px;
+      }
+    }
+
+    .screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 110px 16px;
+      display: none;
+      scrollbar-width: none;
+    }
+    .screen::-webkit-scrollbar { display: none; }
+    .screen.active {
+      display: block;
+      animation: fadeSlideIn 0.25s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================
+4. GLASS CARDS, INPUTS & BUTTON LENS EFFECT
+       ========================================= */
+    .glass-card {
+      background: var(--glass-card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      box-shadow: var(--glass-shadow);
+      transition: all 0.25s ease;
+    }
+
+    .glass-input-pill {
+      background: var(--glass-input-bg);
+      border: 1.5px solid var(--glass-border);
+      border-radius: 18px;
+      transition: all 0.25s ease;
+    }
+    .glass-input-pill:focus-within {
+      border-color: #facc15;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25);
+    }
+
+    /* Interactive Liquid Glass Lens Effect on Press */
+    button, .glass-btn-orange, .glass-btn-secondary, .calc-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    button::after, .glass-btn-orange::after, .glass-btn-secondary::after, .calc-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.4) 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    button:active, .glass-btn-orange:active, .glass-btn-secondary:active, .calc-btn:active {
+      transform: scale(0.96);
+    }
+
+    button:active::after, .glass-btn-orange:active::after, .glass-btn-secondary:active::after, .calc-btn:active::after {
+      opacity: 1;
+      backdrop-filter: blur(2px) brightness(1.1);
+    }
+
+    .glass-btn-orange {
+      background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+      color: #000000 !important;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    }
+
+    .glass-btn-secondary {
+      background: var(--glass-input-bg);
+      color: var(--text-color);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .theme-btn-active {
+      background: #facc15 !important;
+      color: #000000 !important;
+      border-color: #eab308 !important;
+      box-shadow: 0 4px 12px rgba(250, 204, 21, 0.45);
+    }
+
+    /* =========================================
+5. LEDGER TABLE STYLING
+       ========================================= */
+    .glass-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid var(--glass-border);
+      background: var(--glass-card-bg);
+    }
+    .glass-table th {
+      background: var(--table-header-bg);
+      padding: 10px 6px;
+      font-size: 12px;
+      font-weight: 900;
+      border-bottom: 1.5px solid var(--glass-border);
+    }
+    .glass-table td {
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .glass-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* =========================================
+6. CALCULATOR & HISTORY DRAWER
+       ========================================= */
+    .calc-btn {
+      height: 62px;
+      border-radius: 50%;
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--glass-border);
+    }
+    .calc-dark {
+      background: var(--calc-dark-btn);
+      color: var(--text-color);
+    }
+    .calc-gray {
+      background: var(--calc-gray-btn);
+      color: var(--text-color);
+    }
+    .calc-orange {
+      background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+      color: #000000;
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .history-drawer {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 72%;
+      background: var(--glass-card-bg);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border-top: 1.5px solid var(--glass-border);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      padding: 18px;
+      display: none;
+      flex-direction: column;
+      z-index: 40;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .history-drawer.open {
+      display: flex;
+      animation: slideUpDrawer 0.25s ease-out;
+    }
+    @keyframes slideUpDrawer {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .hist-check { display: none; width: 18px; height: 18px; accent-color: #facc15; }
+    .history-drawer.editing .hist-check { display: inline-block; }
+
+    /* =========================================
+7. FLOATING BOTTOM MENU BAR (YELLOW ACTIVE CIRCLE)
+       ========================================= */
+    .bottom-nav-glass {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      height: 74px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1.5px solid var(--glass-border);
+      border-radius: 38px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 0 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+      z-index: 30;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      width: 105px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-color);
+      transition: all 0.25s ease;
+    }
+
+    .nav-icon-bubble {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--nav-bubble-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      margin-bottom: 3px;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1.5px solid transparent;
+    }
+
+    .nav-item.active .nav-icon-bubble {
+      background: #facc15 !important;
+      color: #000000 !important;
+      width: 50px;
+      height: 50px;
+      transform: translateY(-14px);
+      border: 3px solid var(--app-bg);
+      box-shadow: 0 8px 20px rgba(250, 204, 21, 0.65), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+      font-size: 21px;
+    }
+
+    .nav-item.active span {
+      transform: translateY(-4px);
+      font-weight: 900;
+    }
+
+    /* =========================================
+8. TOAST NOTIFICATION
+       ========================================= */
+    .glass-toast {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #facc15;
+      color: #000000;
+      font-weight: 900;
+      font-size: 12px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.8);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 60;
+      white-space: nowrap;
+    }
+    .glass-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* =========================================
+9. SPLASH SCREEN & AUTH OVERLAYS
+       ========================================= */
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background: var(--glass-surface);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .overlay-layer.hidden-layer {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+    }
+
+    .splash-ring {
+      width: 118px;
+      height: 118px;
+      border-radius: 36px;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.94), rgba(245, 158, 11, 0.86));
+      box-shadow: 0 18px 40px rgba(245, 158, 11, 0.42), inset 0 2px 5px rgba(255, 255, 255, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: hlLogoGrow 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards, pulseGlass 2.4s 2.6s infinite ease-in-out;
+    }
+    @keyframes hlLogoGrow {
+      0% { transform: scale(0.18) translate(-70px, 20px); opacity: 0; }
+      55% { transform: scale(1.08) translate(0, 0); opacity: 1; }
+      100% { transform: scale(1) translate(0, 0); opacity: 1; }
+    }
+    @keyframes pulseGlass {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.03); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Liquid Gradient Orbs -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Main Glass Web App Container -->
+  <div class="glass-shell">
+
+    <!-- 1. SPLASH SCREEN (3 SECONDS) -->
+    <div id="splashScreen" class="overlay-layer">
+      <div class="splash-ring mb-6">
+        <span class="text-4xl font-black text-black tracking-tighter">HL</span>
+      </div>
+      <h1 class="text-2xl font-black tracking-tight mb-1 text-center">HL ငွေစာရင်းမှတ်တမ်း</h1>
+      <p class="text-xs font-bold opacity-75 mb-7 text-center">ကြိုဆိုပါသည်</p>
+
+      <div id="splashTimerBox" class="glass-card w-full max-w-[250px] p-3.5 text-center">
+        <div class="text-xs font-extrabold mb-2">စနစ်ပြင်ဆင်နေပါသည်... <span id="splashCountdownText" class="text-yellow-500 font-black">3s</span></div>
+        <div class="w-full h-2.5 rounded-full overflow-hidden bg-black/10 dark:bg-white/15 p-0.5">
+          <div id="splashProgressBar" class="h-full rounded-full bg-gradient-to-r from-yellow-400 to-amber-500 transition-all duration-1000 ease-linear" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <button id="splashEnterBtn" onclick="goToLoginPage()" class="hidden glass-btn-orange w-full max-w-[250px] py-3.5 rounded-full font-black text-sm shadow-xl mt-2">
+        ဝင်ရောက်မည် ➔
+      </button>
+    </div>
+
+    <!-- 2. AUTHENTICATION / LOGIN & SIGNUP PAGE -->
+    <div id="loginScreen" class="overlay-layer hidden-layer overflow-y-auto justify-start pt-10">
+      <div class="glass-card w-full p-5 shadow-2xl my-auto">
+        <div class="flex flex-col items-center mb-4">
+          <div class="w-14 h-14 rounded-2xl glass-btn-orange flex items-center justify-center text-2xl font-black mb-2 shadow">HL</div>
+          <h2 id="authTitle" class="text-lg font-black">အကောင့်ဝင်ရောက်ရန်</h2>
+          <p id="authSubtitle" class="text-[11px] font-bold opacity-70 mt-0.5">သင့်ငွေစာရင်းများကို လုံခြုံစွာစီမံပါ</p>
+        </div>
+
+        <!-- Login / Sign Up Mode Switcher -->
+        <div class="grid grid-cols-2 gap-1.5 glass-input-pill p-1 mb-4">
+          <button type="button" id="tabLoginMode" onclick="switchAuthMode('login')" class="glass-btn-orange py-2 rounded-xl text-xs font-black">အကောင့်ဝင်ရန်</button>
+          <button type="button" id="tabSignupMode" onclick="switchAuthMode('signup')" class="glass-btn-secondary py-2 rounded-xl text-xs font-extrabold border-0">အကောင့်သစ်ဖွင့်ရန်</button>
+        </div>
+
+        <!-- Google Account Login Button -->
+        <button type="button" onclick="loginWithGoogle()" class="glass-btn-secondary w-full py-3 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2.5 mb-3 shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.6 2.8C6.1 7.2 8.8 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/>
+            <path fill="#FBBC05" d="M5.2 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.6-2.8z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.2 0-5.9-2.2-6.8-5.1l-3.6 2.8C3.5 20.4 7.4 24 12 24z"/>
+          </svg>
+          <span>Google Account ဖြင့် ဝင်ရောက်မည်</span>
+        </button>
+
+        <div class="flex items-center gap-2 my-3 opacity-60">
+          <div class="h-px flex-1 bg-current"></div>
+          <span class="text-[10px] font-extrabold">သို့မဟုတ် Email & Password</span>
+          <div class="h-px flex-1 bg-current"></div>
+        </div>
+
+        <div class="space-y-2.5 mb-3">
+          <div id="signupNameWrap" class="hidden glass-input-pill px-3.5 py-2.5 flex items-center gap-2">
+            <span class="text-sm">🧑🏻</span>
+            <input type="text" id="signupName" placeholder="အမည် ထည့်ပါ" class="bg-transparent border-none outline-none text-xs font-extrabold w-full" />
+          </div>
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center gap-2">
+            <span class="text-sm">📧</span>
+            <input type="email" id="loginEmail" placeholder="Gmail / Email ထည့်ပါ" class="bg-transparent border-none outline-none text-xs font-extrabold w-full" />
+          </div>
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center gap-2">
+            <span class="text-sm">🔒</span>
+            <input type="password" id="loginPassword" placeholder="Password (အနည်းဆုံး ၆ လုံး)" class="bg-transparent border-none outline-none text-xs font-extrabold w-full" />
+          </div>
+          <div id="signupConfirmWrap" class="hidden glass-input-pill px-3.5 py-2.5 flex items-center gap-2">
+            <span class="text-sm">🔐</span>
+            <input type="password" id="signupConfirmPassword" placeholder="Password ထပ်မံအတည်ပြုပါ" class="bg-transparent border-none outline-none text-xs font-extrabold w-full" />
+          </div>
+        </div>
+
+        <div id="forgotPassRow" class="flex justify-end mb-3">
+          <button type="button" onclick="openForgotPasswordDialog()" class="text-[11px] font-extrabold text-amber-500 hover:underline bg-transparent border-0 p-0">
+            Forgot Password? (စကားဝှက်မေ့နေပါသလား?)
+          </button>
+        </div>
+
+        <button type="button" id="authSubmitBtn" onclick="submitAuthForm()" class="glass-btn-orange w-full py-3 rounded-full font-black text-sm">
+          ဝင်ရောက်မည်
+        </button>
+
+        <!-- 6-Digit OTP Verification Step -->
+        <div id="otpVerifyBox" class="hidden mt-4 pt-4 border-t border-current/15 space-y-3">
+          <div class="text-center">
+            <div class="text-sm font-black">🔐 ၆ လုံး OTP အတည်ပြုကုဒ်</div>
+            <p id="otpTargetLabel" class="text-[11px] font-bold opacity-75 mt-0.5"></p>
+          </div>
+          <div class="glass-input-pill px-4 py-3 flex items-center justify-center">
+            <input type="text" id="otpCodeInput" maxlength="6" inputmode="numeric" placeholder="• • • • • •" class="bg-transparent border-none outline-none text-center text-xl font-black tracking-[0.45em] w-full" />
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-extrabold opacity-80 px-1">
+            <span id="otpTimerLabel">သက်တမ်း: 05:00</span>
+            <button type="button" onclick="resendOtpCode()" class="text-amber-500 hover:underline bg-transparent border-0 p-0 font-black">ကုဒ်ပြန်ပို့မည်</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="cancelOtpStep()" class="glass-btn-secondary py-2.5 rounded-full text-xs font-extrabold">နောက်သို့</button>
+            <button type="button" onclick="verifyOtpCode()" class="glass-btn-orange py-2.5 rounded-full text-xs font-black">အတည်ပြုမည် ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Global Theme Switcher & Profile Bar -->
+    <div class="flex items-center justify-between px-4 pt-3 pb-1.5 z-20">
+      <div class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-full bg-yellow-400 inline-block shadow"></span>
+        <span class="text-[11px] font-black tracking-wide">HL LIQUID PRO</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1 glass-card p-1 rounded-full">
+          <button id="btnLightMode" onclick="setAppTheme('light')" class="glass-btn-secondary theme-btn-active px-2.5 py-1 rounded-full text-[10px] font-extrabold flex items-center gap-1">
+            <span>☀️</span><span>Light</span>
+          </button>
+          <button id="btnDarkMode" onclick="setAppTheme('dark')" class="glass-btn-secondary px-2.5 py-1 rounded-full text-[10px] font-extrabold flex items-center gap-1">
+            <span>🌙</span><span>Dark</span>
+          </button>
+        </div>
+        <button onclick="openProfileScreen()" class="glass-card w-8 h-8 rounded-full overflow-hidden flex items-center justify-center border border-yellow-400 shadow" title="Profile">
+          <img id="topProfileAvatar" src="" class="hidden w-full h-full object-cover" alt="Profile" />
+          <span id="topProfileFallback" class="text-sm">👤</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="glassToast" class="glass-toast">အောင်မြင်ပါသည်</div>
+
+    <!-- Custom Glass Dialog Modal -->
+    <div id="dialogModal" class="hidden absolute inset-0 z-50 bg-black/45 backdrop-blur-md flex items-center justify-center p-5">
+      <div class="glass-card w-full max-w-sm p-5 shadow-2xl">
+        <h3 id="dialogTitle" class="text-lg font-extrabold mb-2">အသိပေးချက်</h3>
+        <p id="dialogMessage" class="text-sm font-semibold mb-4 leading-relaxed opacity-90"></p>
+        <div id="dialogInputs" class="space-y-3 mb-4 hidden"></div>
+        <div class="flex justify-end gap-2.5">
+          <button id="dialogCancelBtn" class="glass-btn-secondary px-4 py-2 rounded-full text-sm font-extrabold">မလုပ်တော့ပါ</button>
+          <button id="dialogConfirmBtn" class="glass-btn-orange px-5 py-2 rounded-full text-sm font-extrabold">အတည်ပြုမည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Media Viewer Modal -->
+    <div id="mediaModal" class="hidden absolute inset-0 z-50 bg-black/55 backdrop-blur-xl flex flex-col items-center justify-center p-5">
+      <div id="modalTitle" class="text-sm font-extrabold mb-3 px-4 py-1.5 rounded-full glass-card shadow">ဖိုင်ကြည့်ရှုရန်</div>
+      <div id="modalContainer" class="w-full flex justify-center items-center max-h-[65vh] rounded-2xl overflow-hidden glass-card p-2 shadow-xl"></div>
+      <button onclick="closeMediaModal()" class="glass-btn-orange mt-4 px-7 py-2.5 rounded-full font-extrabold text-sm">ပိတ်မည် ✕</button>
+    </div>
+
+    <!-- SCREEN 1: စာရင်းဇယား (List & Search) -->
+    <div id="screen-list" class="screen active">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl glass-btn-orange flex items-center justify-center text-base font-black shadow">HL</div>
+          <div>
+            <div class="text-2xl font-black tracking-tight leading-none">
+              <span>H</span><span>L</span>
+            </div>
+            <div class="text-[11px] font-bold mt-0.5 opacity-80">ငွေစာရင်းမှတ်တမ်း Liquid Pro</div>
+          </div>
+        </div>
+        <div class="glass-card px-3 py-1.5 text-right">
+          <div class="text-[10px] font-bold opacity-75">စုစုပေါင်းစာရင်း</div>
+          <div id="totalCustomersBadge" class="text-sm font-black">0 ဦး</div>
+        </div>
+      </div>
+
+      <div class="glass-input-pill flex items-center px-4 py-2.5 mb-5">
+        <span class="text-lg mr-2.5">🔍</span>
+        <input type="text" id="searchInput" placeholder="အမည် သို့မဟုတ် ဖုန်းနံပါတ် ရှာရန်..." oninput="renderList()" class="bg-transparent border-none outline-none flex-1 text-sm font-extrabold placeholder-current opacity-90" />
+        <button onclick="clearSearch()" id="clearSearchBtn" class="glass-btn-secondary hidden text-xs font-extrabold px-2 py-0.5 rounded-full ml-2">✕</button>
+      </div>
+
+      <div id="peopleList" class="space-y-3"></div>
+    </div>
+
+    <!-- SCREEN: မှတ်တမ်း (Ledger Table & Edit) -->
+    <div id="screen-ledger" class="screen">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-xl font-black"><span>H</span><span>L</span> <span class="text-xs font-extrabold ml-1 opacity-85">ငွေသွင်းမှတ်တမ်း</span></div>
+        <button onclick="switchTab('list')" class="glass-btn-secondary w-10 h-10 rounded-full flex items-center justify-center text-lg font-extrabold">⬅</button>
+      </div>
+
+      <div class="flex gap-2 mb-3">
+        <div class="glass-btn-orange flex-1 py-2.5 px-4 rounded-full font-extrabold text-sm text-center truncate" id="ledgerName">🧑🏻 ဇယား</div>
+        <button onclick="openEditCustomerModal()" class="glass-btn-secondary px-4 py-2.5 rounded-full font-extrabold text-xs whitespace-nowrap">✏️ Edit အချက်လက်</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <div class="glass-card p-2.5 text-center">
+          <div class="text-[10px] font-bold opacity-75">ချေးငွေ</div>
+          <div id="ledgerTotalLoan" class="text-xs font-black mt-0.5">0 ကျပ်</div>
+        </div>
+        <div class="glass-card p-2.5 text-center">
+          <div class="text-[10px] font-bold opacity-75">နေ့စဉ်အတိုး</div>
+          <div id="ledgerDailyInterest" class="text-xs font-black mt-0.5">0 ကျပ်</div>
+        </div>
+        <div class="glass-card p-2.5 text-center">
+          <div class="text-[10px] font-bold opacity-75">လစဉ်အတိုး</div>
+          <div id="ledgerMonthlyInterest" class="text-xs font-black mt-0.5">0 ကျပ်</div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <table class="glass-table">
+          <thead>
+            <tr>
+              <th>ရက်စွဲ</th>
+              <th>နေ့စဉ်အတိုး</th>
+              <th>ပြေစာ</th>
+              <th>ပြင် / ဖျက်</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+
+      <button onclick="promptAddLedgerRow()" class="glass-btn-orange w-full py-3 rounded-2xl font-extrabold text-sm mb-3 flex items-center justify-center gap-2">
+        <span>➕ ဇယားကွက်အသစ်ထည့်ရန် / ငွေသွင်းမှတ်ရန်</span>
+      </button>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="openDetailFromLedger()" class="glass-btn-secondary py-2.5 rounded-full font-extrabold text-xs">📋 အချက်လက်ကြည့်ရန်</button>
+        <input type="file" id="paymentSlipInput" accept="image/*" hidden onchange="handlePaymentImageOCR(event)" />
+        <button onclick="document.getElementById('paymentSlipInput').click()" class="glass-btn-orange py-2.5 rounded-full font-extrabold text-xs">💳 Payment Image</button>
+      </div>
+    </div>
+
+    <!-- SCREEN: အချက်အလက် (Customer Detail) -->
+    <div id="screen-detail" class="screen">
+      <div class="flex items-center justify-between mb-4">
+        <div class="text-base font-black">ကိုယ်ရေးအချက်အလက်</div>
+        <div class="flex items-center gap-2">
+          <button onclick="confirmDeleteCustomer()" class="glass-btn-secondary px-3 py-1.5 rounded-full text-xs font-extrabold">🗑️ ဖျက်မည်</button>
+          <button onclick="switchTab('list')" class="glass-btn-secondary w-10 h-10 rounded-full flex items-center justify-center text-lg font-extrabold">⬅</button>
+        </div>
+      </div>
+
+      <div class="glass-card p-4 mb-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold glass-input-pill px-3 py-1.5 rounded-full">🧑🏻 အမည်</span>
+          <span id="detName" class="text-sm font-black glass-input-pill px-4 py-1.5 rounded-full flex-1 text-right">-</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold glass-input-pill px-3 py-1.5 rounded-full">📞 Phone</span>
+          <div class="flex items-center gap-2 flex-1 justify-end">
+            <span id="detPhone" class="text-sm font-black glass-input-pill px-4 py-1.5 rounded-full">-</span>
+            <button onclick="copyDetailPhone()" class="glass-btn-orange px-3 py-1.5 rounded-full text-[11px] font-extrabold">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-4 mb-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold glass-input-pill px-3 py-1.5 rounded-full">💰 ချေးငွေ</span>
+          <span id="detLoan" class="text-sm font-black glass-input-pill px-4 py-1.5 rounded-full flex-1 text-right">-</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold glass-input-pill px-3 py-1.5 rounded-full">📅 နေ့စဉ်အတိုး</span>
+          <span id="detDaily" class="text-sm font-black glass-input-pill px-4 py-1.5 rounded-full flex-1 text-right">-</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold glass-input-pill px-3 py-1.5 rounded-full">🗓️ လစဉ်အတိုး</span>
+          <span id="detMonthly" class="text-sm font-black glass-input-pill px-4 py-1.5 rounded-full flex-1 text-right">-</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <button onclick="viewDetailMedia('front')" class="glass-btn-secondary p-4 rounded-2xl text-center flex flex-col items-center justify-center">
+          <span class="text-2xl mb-1">🪪</span>
+          <span class="text-xs font-extrabold leading-snug">မှတ်ပုံတင်<br>Image / အရှေ့</span>
+          <span id="badgeFrontStatus" class="text-[10px] font-bold mt-1 opacity-75">(ကြည့်ရန်)</span>
+        </button>
+        <button onclick="viewDetailMedia('back')" class="glass-btn-secondary p-4 rounded-2xl text-center flex flex-col items-center justify-center">
+          <span class="text-2xl mb-1">🪪</span>
+          <span class="text-xs font-extrabold leading-snug">မှတ်ပုံတင်<br>Image / အနောက်</span>
+          <span id="badgeBackStatus" class="text-[10px] font-bold mt-1 opacity-75">(ကြည့်ရန်)</span>
+        </button>
+      </div>
+
+      <button onclick="viewDetailMedia('borrower')" class="glass-btn-orange w-full p-4 rounded-2xl text-center flex flex-col items-center justify-center">
+        <span class="text-2xl mb-1">📸</span>
+        <span class="text-sm font-extrabold">ချေးယူသူ / Image or Video</span>
+        <span id="badgeBorrowerStatus" class="text-[11px] font-bold mt-0.5">(ဖွင့်ကြည့်ရန်)</span>
+      </button>
+    </div>
+
+    <!-- SCREEN 2: စာရင်းအသစ်ထည့်ရန် (New Form) -->
+    <div id="screen-new" class="screen">
+      <div class="glass-card p-4 pt-6 mt-4 relative">
+        <div class="glass-btn-orange text-center font-black text-base py-2 px-6 rounded-full w-3/4 mx-auto -mt-10 mb-4 shadow-lg">
+          စာရင်းဇယားအသစ်
+        </div>
+
+        <div class="glass-input-pill py-2 px-4 text-center text-xs font-extrabold mb-3">
+          ရက်စွဲ / <span id="formDateDisplay">08.12.2026</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold whitespace-nowrap">အမည်</label>
+            <input type="text" id="inName" placeholder="ဥပမာ - မသွယ်မ" class="bg-transparent border-none outline-none text-right text-sm font-extrabold w-full" />
+          </div>
+
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold whitespace-nowrap">Phone Number</label>
+            <input type="tel" id="inPhone" placeholder="09xxxxxxxxx" class="bg-transparent border-none outline-none text-right text-sm font-extrabold w-full" />
+            <button type="button" onclick="copyPhone()" class="glass-btn-orange px-2.5 py-1 rounded-lg text-[11px] font-extrabold">Copy</button>
+          </div>
+
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold whitespace-nowrap">ချေးငွေ (ကျပ်)</label>
+            <input type="text" id="inLoan" placeholder="300000" class="bg-transparent border-none outline-none text-right text-sm font-extrabold w-full" />
+          </div>
+
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold whitespace-nowrap">နေ့စဉ်အတိုး (ကျပ်)</label>
+            <input type="text" id="inDaily" placeholder="15000" class="bg-transparent border-none outline-none text-right text-sm font-extrabold w-full" />
+          </div>
+
+          <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold whitespace-nowrap">လစဉ်အတိုး (ကျပ်)</label>
+            <input type="text" id="inMonthly" placeholder="45000" class="bg-transparent border-none outline-none text-right text-sm font-extrabold w-full" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-3">
+          <div class="flex flex-col gap-2.5">
+            <label id="boxFront" class="glass-input-pill min-h-[82px] p-2 flex flex-col items-center justify-center text-center cursor-pointer relative overflow-hidden">
+              <span class="text-xs font-extrabold">မှတ်ပုံတင်<br>အရှေ့ပုံ</span>
+              <input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'front')" />
+            </label>
+            <label id="boxBack" class="glass-input-pill min-h-[82px] p-2 flex flex-col items-center justify-center text-center cursor-pointer relative overflow-hidden">
+              <span class="text-xs font-extrabold">မှတ်ပုံတင်<br>အနောက်ပုံ</span>
+              <input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'back')" />
+            </label>
+          </div>
+          <label id="boxBorrower" class="glass-input-pill min-h-[174px] p-2 flex flex-col items-center justify-center text-center cursor-pointer relative overflow-hidden">
+            <span class="text-xs font-extrabold">ငွေချေးယူသူ<br>Image / Video</span>
+            <input type="file" accept="image/*,video/*" hidden onchange="handleFileSelect(event, 'borrower')" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 mt-4">
+          <button type="button" onclick="resetNewForm()" class="glass-btn-secondary py-3 rounded-full font-extrabold text-xs">ပြန်လည်စတင်</button>
+          <button type="button" onclick="saveNewCustomer()" class="glass-btn-orange col-span-2 py-3 rounded-full font-black text-sm shadow-lg">💾 စာရင်းသိမ်းဆည်းမည်</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: ဂဏန်းတွက်စက် (Calculator + History Drawer) -->
+    <div id="screen-calc" class="screen">
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-lg font-black">🧮 ဂဏန်းတွက်စက်</div>
+        <button onclick="toggleHistoryDrawer()" class="glass-btn-secondary px-3.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5">
+          <span>🕒</span><span>မှတ်တမ်း</span>
+        </button>
+      </div>
+
+      <div class="glass-card p-4 mb-4 text-right">
+        <div id="calcExpr" class="text-xs font-bold opacity-65 min-h-[18px] truncate">0</div>
+        <div id="calcDisplay" class="text-4xl font-black tracking-tight mt-1 truncate">0</div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2.5">
+        <button onclick="calcClear()" class="calc-btn calc-gray">C</button>
+        <button onclick="calcBackspace()" class="calc-btn calc-gray">⌫</button>
+        <button onclick="calcPercent()" class="calc-btn calc-gray">%</button>
+        <button onclick="calcOp('/')" class="calc-btn calc-orange">÷</button>
+
+        <button onclick="calcNum('7')" class="calc-btn calc-dark">7</button>
+        <button onclick="calcNum('8')" class="calc-btn calc-dark">8</button>
+        <button onclick="calcNum('9')" class="calc-btn calc-dark">9</button>
+        <button onclick="calcOp('*')" class="calc-btn calc-orange">×</button>
+
+        <button onclick="calcNum('4')" class="calc-btn calc-dark">4</button>
+        <button onclick="calcNum('5')" class="calc-btn calc-dark">5</button>
+        <button onclick="calcNum('6')" class="calc-btn calc-dark">6</button>
+        <button onclick="calcOp('-')" class="calc-btn calc-orange">−</button>
+
+        <button onclick="calcNum('1')" class="calc-btn calc-dark">1</button>
+        <button onclick="calcNum('2')" class="calc-btn calc-dark">2</button>
+        <button onclick="calcNum('3')" class="calc-btn calc-dark">3</button>
+        <button onclick="calcOp('+')" class="calc-btn calc-orange">+</button>
+
+        <button onclick="calcNum('0')" class="calc-btn calc-dark">0</button>
+        <button onclick="calcNum('00')" class="calc-btn calc-dark text-lg">00</button>
+        <button onclick="calcNum('.')" class="calc-btn calc-dark">.</button>
+        <button onclick="calcEquals()" class="calc-btn calc-orange">=</button>
+      </div>
+
+      <!-- Calculator History Drawer -->
+      <div id="historyDrawer" class="history-drawer">
+        <div class="flex items-center justify-between mb-3">
+          <div class="text-sm font-black">🕒 တွက်ချက်မှုမှတ်တမ်း</div>
+          <div class="flex items-center gap-1.5">
+            <button id="histEditBtn" onclick="toggleHistoryEdit()" class="glass-btn-secondary px-3 py-1 rounded-full text-[11px] font-extrabold">ပြင်မည်</button>
+            <button id="histDeleteSelectedBtn" onclick="deleteSelectedHistory()" class="hidden glass-btn-orange px-3 py-1 rounded-full text-[11px] font-extrabold">ဖျက်မည်</button>
+            <button onclick="toggleHistoryDrawer()" class="glass-btn-secondary w-7 h-7 rounded-full text-xs font-black flex items-center justify-center">✕</button>
+          </div>
+        </div>
+        <div id="historyList" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+      </div>
+    </div>
+
+    <!-- SCREEN 4: PROFILE & SETTINGS -->
+    <div id="screen-profile" class="screen">
+      <div class="flex items-center justify-between mb-4">
+        <div class="text-base font-black">👤 အကောင့်နှင့် ဆက်တင်</div>
+        <button onclick="switchTab('list')" class="glass-btn-secondary w-10 h-10 rounded-full flex items-center justify-center text-lg font-extrabold">⬅</button>
+      </div>
+
+      <div class="glass-card p-5 mb-4 flex flex-col items-center text-center">
+        <label class="w-20 h-20 rounded-full glass-btn-orange flex items-center justify-center overflow-hidden cursor-pointer mb-3 border-2 border-white shadow-lg">
+          <img id="profileBigAvatar" src="" class="hidden w-full h-full object-cover" alt="Avatar" />
+          <span id="profileBigFallback" class="text-3xl">👤</span>
+          <input type="file" accept="image/*" hidden onchange="updateProfileAvatar(event)" />
+        </label>
+        <div id="profileDisplayName" class="text-lg font-black">HL User</div>
+        <div id="profileDisplayEmail" class="text-xs font-bold opacity-70 mt-0.5">user@example.com</div>
+        <button onclick="editProfileName()" class="glass-btn-secondary mt-3 px-4 py-1.5 rounded-full text-xs font-extrabold">✏️ အမည်ပြင်ဆင်မည်</button>
+      </div>
+
+      <div class="glass-card p-4 space-y-2.5 mb-4">
+        <div class="flex items-center justify-between text-xs font-extrabold">
+          <span>စုစုပေါင်း ချေးငွေပမာဏ</span>
+          <span id="profileTotalLoanSum" class="text-yellow-500 font-black">0 ကျပ်</span>
+        </div>
+        <div class="flex items-center justify-between text-xs font-extrabold">
+          <span>စုစုပေါင်း ဖောက်သည်ဦးရေ</span>
+          <span id="profileTotalCustomers" class="font-black">0 ဦး</span>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button onclick="exportDataBackup()" class="glass-btn-secondary w-full py-3 rounded-2xl font-extrabold text-xs">📤 စာရင်းများ Backup ထုတ်မည် (JSON)</button>
+        <button onclick="logoutAccount()" class="glass-btn-orange w-full py-3 rounded-2xl font-black text-sm">🚪 အကောင့်မှ ထွက်မည်</button>
+      </div>
+    </div>
+
+    <!-- FLOATING BOTTOM NAVIGATION BAR -->
+    <div class="bottom-nav-glass">
+      <div id="nav-list" onclick="switchTab('list')" class="nav-item active">
+        <div class="nav-icon-bubble">📋</div>
+        <span>စာရင်း</span>
+      </div>
+      <div id="nav-new" onclick="switchTab('new')" class="nav-item">
+        <div class="nav-icon-bubble">➕</div>
+        <span>အသစ်ထည့်</span>
+      </div>
+      <div id="nav-calc" onclick="switchTab('calc')" class="nav-item">
+        <div class="nav-icon-bubble">🧮</div>
+        <span>တွက်စက်</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================
+    // STORAGE & INITIAL STATE
+    // =========================================
+    const STORAGE_KEYS = {
+      CUSTOMERS: 'hl_ledger_customers_v1',
+      THEME: 'hl_ledger_theme_v1',
+      USER: 'hl_ledger_user_v1',
+      CALC_HIST: 'hl_ledger_calc_hist_v1',
+      LAST_ACTIVE: 'hl_ledger_last_active_v1'
+    };
+
+    const SESSION_TIMEOUT_DAYS = 15;
+    const SESSION_TIMEOUT_MS = SESSION_TIMEOUT_DAYS * 24 * 60 * 60 * 1000;
+
+    // EmailJS Config (Gmail OTP စနစ် ချိတ်ဆက်ပြီး)
+    const EMAILJS_CONFIG = {
+      publicKey: 'LtasxTgIkVqA65sCP',
+      serviceId: 'service_ltml9pn',
+      templateId: 'template_dgownyj'
+    };
+
+    function touchLastActive() {
+      if (currentUser) {
+        safeSet(STORAGE_KEYS.LAST_ACTIVE, Date.now());
+      }
+    }
+
+    function isSessionExpired15Days() {
+      const last = safeGet(STORAGE_KEYS.LAST_ACTIVE, null);
+      if (!last) return false;
+      return (Date.now() - Number(last)) >= SESSION_TIMEOUT_MS;
+    }
+
+    function safeGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSet(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    const DEFAULT_CUSTOMERS = [
+      {
+        id: 'cust_1',
+        name: 'မသွယ်မ',
+        phone: '09791234567',
+        loan: 300000,
+        daily: 15000,
+        monthly: 45000,
+        date: '01.12.2026',
+        media: { front: null, back: null, borrower: null },
+        ledger: [
+          { id: 'row_1', date: '02.12.2026', amount: 15000, receipt: null },
+          { id: 'row_2', date: '03.12.2026', amount: 15000, receipt: null }
+        ]
+      },
+      {
+        id: 'cust_2',
+        name: 'ကိုကျော်ဇင်',
+        phone: '09420987654',
+        loan: 500000,
+        daily: 20000,
+        monthly: 60000,
+        date: '04.12.2026',
+        media: { front: null, back: null, borrower: null },
+        ledger: [
+          { id: 'row_3', date: '05.12.2026', amount: 20000, receipt: null }
+        ]
+      }
+    ];
+
+    let customers = safeGet(STORAGE_KEYS.CUSTOMERS, null);
+    if (!Array.isArray(customers)) {
+      customers = DEFAULT_CUSTOMERS;
+      safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+    }
+
+    let currentUser = safeGet(STORAGE_KEYS.USER, null);
+    let calcHistory = safeGet(STORAGE_KEYS.CALC_HIST, []);
+    let activeCustomerId = null;
+    let tempMedia = { front: null, back: null, borrower: null };
+
+    // =========================================
+    // HELPERS: FORMAT, TOAST, DIALOG, CLIPBOARD
+    // =========================================
+    function formatKyat(num) {
+      const n = Number(String(num || 0).replace(/[^0-9.-]/g, '')) || 0;
+      return n.toLocaleString('en-US') + ' ကျပ်';
+    }
+
+    function parseAmount(val) {
+      return Number(String(val || '0').replace(/[^0-9.]/g, '')) || 0;
+    }
+
+    function getTodayFormatted() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}.${mm}.${yyyy}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('glassToast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
+    }
+
+    function copyText(text) {
+      if (!text || text === '-') return showToast('ကူးယူရန် အချက်အလက်မရှိပါ');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Copy ကူးယူပြီးပါပြီ');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copy ကူးယူပြီးပါပြီ');
+      } catch (e) {
+        showToast('Copy မအောင်မြင်ပါ');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showDialog({ title = 'အသိပေးချက်', message = '', inputs = [], confirmText = 'အတည်ပြုမည်', cancelText = 'မလုပ်တော့ပါ', showCancel = true, onConfirm }) {
+      const modal = document.getElementById('dialogModal');
+      const titleEl = document.getElementById('dialogTitle');
+      const msgEl = document.getElementById('dialogMessage');
+      const inputsBox = document.getElementById('dialogInputs');
+      const cancelBtn = document.getElementById('dialogCancelBtn');
+      const confirmBtn = document.getElementById('dialogConfirmBtn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      msgEl.style.display = message ? 'block' : 'none';
+      confirmBtn.textContent = confirmText;
+      cancelBtn.textContent = cancelText;
+      cancelBtn.style.display = showCancel ? 'inline-block' : 'none';
+
+      inputsBox.innerHTML = '';
+      if (inputs.length > 0) {
+        inputsBox.classList.remove('hidden');
+        inputs.forEach((inp) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'glass-input-pill px-3.5 py-2 flex flex-col gap-1';
+          if (inp.label) {
+            const lbl = document.createElement('label');
+            lbl.className = 'text-[10px] font-extrabold opacity-75';
+            lbl.textContent = inp.label;
+            wrap.appendChild(lbl);
+          }
+          const el = document.createElement('input');
+          el.type = inp.type || 'text';
+          el.id = 'dlg_' + inp.id;
+          el.value = inp.value !== undefined ? inp.value : '';
+          el.placeholder = inp.placeholder || '';
+          el.className = 'bg-transparent border-none outline-none text-sm font-extrabold w-full';
+          wrap.appendChild(el);
+          inputsBox.appendChild(wrap);
+        });
+      } else {
+        inputsBox.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+
+      cancelBtn.onclick = () => modal.classList.add('hidden');
+      confirmBtn.onclick = () => {
+        const values = {};
+        inputs.forEach((inp) => {
+          values[inp.id] = document.getElementById('dlg_' + inp.id).value;
+        });
+        modal.classList.add('hidden');
+        if (onConfirm) onConfirm(values);
+      };
+    }
+
+    // =========================================
+    // SPLASH & AUTHENTICATION
+    // =========================================
+    function startSplashSequence() {
+      const splash = document.getElementById('splashScreen');
+      const login = document.getElementById('loginScreen');
+      const timerBox = document.getElementById('splashTimerBox');
+      const countdownText = document.getElementById('splashCountdownText');
+      const progressBar = document.getElementById('splashProgressBar');
+      const enterBtn = document.getElementById('splashEnterBtn');
+
+      let sec = 3;
+      setTimeout(() => { progressBar.style.width = '33%'; }, 50);
+
+      const iv = setInterval(() => {
+        sec -= 1;
+        if (sec > 0) {
+          countdownText.textContent = sec + 's';
+          progressBar.style.width = (sec === 2 ? '66%' : '100%');
+        } else {
+          clearInterval(iv);
+          countdownText.textContent = '0s';
+          progressBar.style.width = '100%';
+          if (currentUser && isSessionExpired15Days()) {
+            currentUser = null;
+            safeSet(STORAGE_KEYS.USER, null);
+            try { if (firebaseAuth) firebaseAuth.signOut(); } catch (e) {}
+            splash.classList.add('hidden-layer');
+            login.classList.remove('hidden-layer');
+            showToast('၁၅ ရက်ကျော် မသုံးဘဲနေခဲ့၍ ပြန်လည်ဝင်ရောက်ပါ');
+          } else if (currentUser) {
+            touchLastActive();
+            splash.classList.add('hidden-layer');
+            login.classList.add('hidden-layer');
+            applyUserProfileUI();
+          } else {
+            timerBox.classList.add('hidden');
+            enterBtn.classList.remove('hidden');
+          }
+        }
+      }, 950);
+    }
+
+    function goToLoginPage() {
+      document.getElementById('splashScreen').classList.add('hidden-layer');
+      document.getElementById('loginScreen').classList.remove('hidden-layer');
+    }
+
+    // =========================================
+    // FIREBASE INITIALIZATION & AUTHENTICATION
+    // =========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyCTLjGouklS_8QbDm-_4Sm8cHrXDTxdsWU",
+      authDomain: "hlmoneylist.firebaseapp.com",
+      projectId: "hlmoneylist",
+      storageBucket: "hlmoneylist.firebasestorage.app",
+      messagingSenderId: "166189602976",
+      appId: "1:166189602976:web:ffa25c85715f9cb1da51c5",
+      measurementId: "G-L4SGS4DZ52"
+    };
+
+    let firebaseAuth = null;
+    try {
+      if (window.firebase && !firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      if (window.firebase) {
+        firebaseAuth = firebase.auth();
+        firebaseAuth.onAuthStateChanged((user) => {
+          if (user && pendingOtpSession) return;
+          if (user && isSessionExpired15Days()) {
+            firebaseAuth.signOut();
+            currentUser = null;
+            safeSet(STORAGE_KEYS.USER, null);
+            return;
+          }
+          if (user && currentUser) {
+            currentUser = {
+              uid: user.uid,
+              name: user.displayName || (user.email ? user.email.split('@')[0] : 'HL User'),
+              email: user.email || '',
+              avatar: user.photoURL || ''
+            };
+            safeSet(STORAGE_KEYS.USER, currentUser);
+            touchLastActive();
+            applyUserProfileUI();
+            document.getElementById('loginScreen').classList.add('hidden-layer');
+          }
+        });
+      }
+    } catch (e) {
+      // Fallback if Firebase SDK fails to load offline
+    }
+
+
+    // =========================================
+    // 6-DIGIT EMAIL OTP & STRICT SECURITY
+    // =========================================
+    let pendingOtpSession = null;
+    let otpInterval = null;
+    let otpLockUntil = 0;
+
+    function generateSixDigitOtp() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    async function dispatchOtpEmail(toEmail, code) {
+      if (window.emailjs && EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId && EMAILJS_CONFIG.templateId) {
+        emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
+        await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          to_email: toEmail,
+          otp_code: code
+        });
+        return 'emailjs';
+      }
+      return 'needs_emailjs';
+    }
+
+    async function startEmailOtpVerification(sessionInfo) {
+      const code = generateSixDigitOtp();
+      pendingOtpSession = {
+        ...sessionInfo,
+        code,
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        attempts: 0
+      };
+
+      document.getElementById('otpCodeInput').value = '';
+      document.getElementById('otpVerifyBox').classList.remove('hidden');
+
+      let deliveryMode = 'needs_emailjs';
+      try {
+        deliveryMode = await dispatchOtpEmail(sessionInfo.email, code);
+      } catch (e) {
+        deliveryMode = 'needs_emailjs';
+      }
+
+      if (deliveryMode === 'emailjs') {
+        document.getElementById('otpTargetLabel').textContent = `${sessionInfo.email} သို့ ၆ လုံး OTP ကုဒ် ပို့ပြီးပါပြီ`;
+        showToast('Gmail သို့ ၆ လုံး OTP ကုဒ် ပို့ပြီးပါပြီ');
+      } else {
+        try {
+          if (sessionInfo.firebaseUser && !sessionInfo.firebaseUser.emailVerified) {
+            await sessionInfo.firebaseUser.sendEmailVerification();
+          }
+        } catch (e) {}
+        document.getElementById('otpTargetLabel').textContent = `${sessionInfo.email} သို့ OTP ပို့ဆောင်မှု မအောင်မြင်ပါ (ကုဒ်ပြန်ပို့ပါ)`;
+        showToast('OTP ပို့မရပါ — Internet စစ်ဆေးပြီး ကုဒ်ပြန်ပို့ပါ');
+      }
+
+      startOtpCountdown();
+    }
+
+    function startOtpCountdown() {
+      clearInterval(otpInterval);
+      const label = document.getElementById('otpTimerLabel');
+      otpInterval = setInterval(() => {
+        if (!pendingOtpSession) return clearInterval(otpInterval);
+        const left = Math.max(0, Math.floor((pendingOtpSession.expiresAt - Date.now()) / 1000));
+        const mm = String(Math.floor(left / 60)).padStart(2, '0');
+        const ss = String(left % 60).padStart(2, '0');
+        label.textContent = `သက်တမ်း: ${mm}:${ss}`;
+        if (left <= 0) {
+          clearInterval(otpInterval);
+          label.textContent = 'ကုဒ်သက်တမ်းကုန်ဆုံးပါပြီ';
+        }
+      }, 1000);
+    }
+
+    async function resendOtpCode() {
+      if (!pendingOtpSession) return;
+      await startEmailOtpVerification(pendingOtpSession);
+    }
+
+    function cancelOtpStep() {
+      clearInterval(otpInterval);
+      pendingOtpSession = null;
+      document.getElementById('otpVerifyBox').classList.add('hidden');
+      try { if (firebaseAuth) firebaseAuth.signOut(); } catch (e) {}
+    }
+
+    function verifyOtpCode() {
+      if (!pendingOtpSession) return;
+      if (Date.now() < otpLockUntil) {
+        const waitSec = Math.ceil((otpLockUntil - Date.now()) / 1000);
+        showToast(`ကုဒ်မှားများနေပါသည် — ${waitSec} စက္ကန့် စောင့်ပါ`);
+        return;
+      }
+      if (Date.now() > pendingOtpSession.expiresAt) {
+        showToast('OTP ကုဒ် သက်တမ်းကုန်သွားပါပြီ (ကုဒ်ပြန်ပို့ပါ)');
+        return;
+      }
+
+      const entered = (document.getElementById('otpCodeInput').value || '').replace(/\D/g, '');
+      if (entered.length !== 6) {
+        showToast('ဂဏန်း ၆ လုံး ပြည့်အောင်ထည့်ပါ');
+        return;
+      }
+
+      if (entered !== pendingOtpSession.code) {
+        pendingOtpSession.attempts += 1;
+        if (pendingOtpSession.attempts >= 3) {
+          otpLockUntil = Date.now() + 60 * 1000;
+          showToast('OTP ၃ ကြိမ်မှားသဖြင့် ၁ မိနစ် ပိတ်ထားပါသည်');
+        } else {
+          showToast(`OTP ကုဒ် မှားနေပါသည် (${3 - pendingOtpSession.attempts} ကြိမ် ကျန်)`);
+        }
+        return;
+      }
+
+      clearInterval(otpInterval);
+      currentUser = {
+        uid: pendingOtpSession.uid,
+        name: pendingOtpSession.name,
+        email: pendingOtpSession.email,
+        avatar: pendingOtpSession.avatar || ''
+      };
+      pendingOtpSession = null;
+      safeSet(STORAGE_KEYS.USER, currentUser);
+      touchLastActive();
+      applyUserProfileUI();
+      document.getElementById('otpVerifyBox').classList.add('hidden');
+      document.getElementById('loginScreen').classList.add('hidden-layer');
+      showToast('OTP အတည်ပြုပြီး ဝင်ရောက်ပါပြီ ✓');
+    }
+
+    function formatFirebaseAuthError(err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/unauthorized-domain') {
+        return 'ဤ Domain ကို Firebase Authorized domains တွင် ထည့်သွင်းရန် လိုအပ်ပါသည်';
+      }
+      if (code === 'auth/popup-blocked') {
+        return 'Browser မှ Pop-up ကို ပိတ်ထားပါသည် (Allow Pop-ups ဖွင့်ပေးပါ)';
+      }
+      if (code === 'auth/popup-closed-by-user') {
+        return 'Google Login ဝင်ရောက်မှုကို ပိတ်လိုက်ပါသည်';
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return 'Firebase Console တွင် Sign-in method ကို ဖွင့်ထားရန် လိုအပ်ပါသည်';
+      }
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        return 'Email သို့မဟုတ် Password မှားယွင်းနေပါသည်';
+      }
+      if (code === 'auth/weak-password') {
+        return 'Password သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်';
+      }
+      return (err && err.message) ? err.message : 'အကောင့်ဝင်ရောက်မှု မအောင်မြင်ပါ';
+    }
+
+    async function loginWithGoogle() {
+      if (!firebaseAuth) {
+        showToast('Firebase ချိတ်ဆက်မှု မရရှိနိုင်သေးပါ (Internet စစ်ဆေးပါ)');
+        return;
+      }
+      try {
+        showToast('Google Account ဖြင့် ချိတ်ဆက်နေပါသည်...');
+        const provider = new firebase.auth.GoogleAuthProvider();
+        const res = await firebaseAuth.signInWithPopup(provider);
+        const user = res.user;
+        currentUser = {
+          uid: user.uid,
+          name: user.displayName || 'HL Google User',
+          email: user.email || '',
+          avatar: user.photoURL || ''
+        };
+        safeSet(STORAGE_KEYS.USER, currentUser);
+        touchLastActive();
+        applyUserProfileUI();
+        document.getElementById('loginScreen').classList.add('hidden-layer');
+        showToast('Google Account ဖြင့် ဝင်ရောက်ပြီးပါပြီ');
+      } catch (err) {
+        showToast(formatFirebaseAuthError(err));
+      }
+    }
+
+    let currentAuthMode = 'login';
+
+    function switchAuthMode(mode) {
+      currentAuthMode = mode;
+      const isSignup = mode === 'signup';
+      document.getElementById('authTitle').textContent = isSignup ? 'အကောင့်အသစ်ဖွင့်ရန်' : 'အကောင့်ဝင်ရောက်ရန်';
+      document.getElementById('authSubtitle').textContent = isSignup ? 'HL ငွေစာရင်းမှတ်တမ်း အကောင့်သစ်ပြုလုပ်ပါ' : 'သင့်ငွေစာရင်းများကို လုံခြုံစွာစီမံပါ';
+      document.getElementById('signupNameWrap').classList.toggle('hidden', !isSignup);
+      document.getElementById('signupConfirmWrap').classList.toggle('hidden', !isSignup);
+      document.getElementById('forgotPassRow').classList.toggle('hidden', isSignup);
+      document.getElementById('authSubmitBtn').textContent = isSignup ? 'အကောင့်အသစ်ဖွင့်မည်' : 'ဝင်ရောက်မည်';
+
+      const tabLogin = document.getElementById('tabLoginMode');
+      const tabSignup = document.getElementById('tabSignupMode');
+      if (isSignup) {
+        tabSignup.className = 'glass-btn-orange py-2 rounded-xl text-xs font-black';
+        tabLogin.className = 'glass-btn-secondary py-2 rounded-xl text-xs font-extrabold border-0';
+      } else {
+        tabLogin.className = 'glass-btn-orange py-2 rounded-xl text-xs font-black';
+        tabSignup.className = 'glass-btn-secondary py-2 rounded-xl text-xs font-extrabold border-0';
+      }
+    }
+
+    function submitAuthForm() {
+      if (currentAuthMode === 'signup') {
+        registerWithEmailPassword();
+      } else {
+        loginWithEmailPassword();
+      }
+    }
+
+    async function registerWithEmailPassword() {
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value.trim();
+      const confirmPass = document.getElementById('signupConfirmPassword').value.trim();
+
+      if (!email || !pass) {
+        showToast('Email နှင့် Password ထည့်သွင်းပါ');
+        return;
+      }
+      if (pass.length < 6) {
+        showToast('Password သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်');
+        return;
+      }
+      if (pass !== confirmPass) {
+        showToast('Password နှစ်ခု မတူညီပါ');
+        return;
+      }
+      if (!firebaseAuth) {
+        showToast('Firebase ချိတ်ဆက်မှု မရရှိနိုင်သေးပါ (Internet စစ်ဆေးပါ)');
+        return;
+      }
+      try {
+        showToast('အကောင့်အသစ် ဖွင့်နေပါသည်...');
+        const reg = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
+        const user = reg.user;
+        const displayName = name || email.split('@')[0] || 'HL User';
+        if (user && typeof user.updateProfile === 'function') {
+          await user.updateProfile({ displayName });
+        }
+        await startEmailOtpVerification({
+          uid: user.uid,
+          name: displayName,
+          email: user.email || email,
+          avatar: '',
+          firebaseUser: user,
+          isSignup: true
+        });
+      } catch (err) {
+        showToast(formatFirebaseAuthError(err));
+      }
+    }
+
+    function openForgotPasswordDialog() {
+      const prefillEmail = document.getElementById('loginEmail').value.trim();
+      showDialog({
+        title: 'စကားဝှက်ပြန်လည်သတ်မှတ်ရန်',
+        message: 'သင့်အကောင့်ဖွင့်ထားသော Email ကို ထည့်ပါ။ Password Reset လင့်ခ် ပို့ပေးပါမည်။',
+        inputs: [{ id: 'email', type: 'email', label: 'Email / Gmail', value: prefillEmail, placeholder: 'example@gmail.com' }],
+        confirmText: 'လင့်ခ်ပို့မည်',
+        onConfirm: async (vals) => {
+          const email = (vals.email || '').trim();
+          if (!email) {
+            showToast('Email ထည့်သွင်းပါ');
+            return;
+          }
+          if (!firebaseAuth) {
+            showToast('Firebase ချိတ်ဆက်မှု မရရှိနိုင်သေးပါ');
+            return;
+          }
+          try {
+            await firebaseAuth.sendPasswordResetEmail(email);
+            showToast('Password Reset လင့်ခ်ကို Email သို့ ပို့ပြီးပါပြီ');
+          } catch (err) {
+            showToast(formatFirebaseAuthError(err));
+          }
+        }
+      });
+    }
+
+    async function loginWithEmailPassword() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value.trim();
+      if (!email || !pass) {
+        showToast('Email နှင့် Password ထည့်သွင်းပါ');
+        return;
+      }
+      if (!firebaseAuth) {
+        showToast('Firebase ချိတ်ဆက်မှု မရရှိနိုင်သေးပါ (Internet စစ်ဆေးပါ)');
+        return;
+      }
+      try {
+        showToast('အကောင့်စစ်ဆေးနေပါသည်...');
+        const res = await firebaseAuth.signInWithEmailAndPassword(email, pass);
+        const user = res.user;
+        await startEmailOtpVerification({
+          uid: user.uid,
+          name: user.displayName || email.split('@')[0] || 'HL User',
+          email: user.email || email,
+          avatar: user.photoURL || '',
+          firebaseUser: user,
+          isSignup: false
+        });
+      } catch (err) {
+        if (err && err.code === 'auth/user-not-found') {
+          showDialog({
+            title: 'အကောင့်အသစ် ဖွင့်မည်လား?',
+            message: `"${email}" ဖြင့် အကောင့်မရှိသေးပါ။ ဤ Email & Password ဖြင့် အကောင့်အသစ် ဖွင့်လိုပါသလား?`,
+            onConfirm: async () => {
+              try {
+                const reg = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
+                const user = reg.user;
+                currentUser = {
+                  uid: user.uid,
+                  name: email.split('@')[0] || 'HL User',
+                  email: user.email || email,
+                  avatar: ''
+                };
+                safeSet(STORAGE_KEYS.USER, currentUser);
+                applyUserProfileUI();
+                document.getElementById('loginScreen').classList.add('hidden-layer');
+                showToast('အကောင့်အသစ် ဖွင့်ပြီး ဝင်ရောက်ပြီးပါပြီ');
+              } catch (regErr) {
+                showToast(formatFirebaseAuthError(regErr));
+              }
+            }
+          });
+        } else {
+          showToast(formatFirebaseAuthError(err));
+        }
+      }
+    }
+
+    function applyUserProfileUI() {
+      if (!currentUser) return;
+      document.getElementById('profileDisplayName').textContent = currentUser.name || 'HL User';
+      document.getElementById('profileDisplayEmail').textContent = currentUser.email || '';
+
+      const topImg = document.getElementById('topProfileAvatar');
+      const topFb = document.getElementById('topProfileFallback');
+      const bigImg = document.getElementById('profileBigAvatar');
+      const bigFb = document.getElementById('profileBigFallback');
+
+      if (currentUser.avatar) {
+        topImg.src = currentUser.avatar;
+        topImg.classList.remove('hidden');
+        topFb.classList.add('hidden');
+        bigImg.src = currentUser.avatar;
+        bigImg.classList.remove('hidden');
+        bigFb.classList.add('hidden');
+      } else {
+        topImg.classList.add('hidden');
+        topFb.classList.remove('hidden');
+        bigImg.classList.add('hidden');
+        bigFb.classList.remove('hidden');
+      }
+    }
+
+    // =========================================
+    // THEME SWITCHER
+    // =========================================
+    function setAppTheme(mode) {
+      const btnLight = document.getElementById('btnLightMode');
+      const btnDark = document.getElementById('btnDarkMode');
+      if (mode === 'dark') {
+        document.body.classList.add('dark-mode');
+        btnDark.classList.add('theme-btn-active');
+        btnLight.classList.remove('theme-btn-active');
+      } else {
+        document.body.classList.remove('dark-mode');
+        btnLight.classList.add('theme-btn-active');
+        btnDark.classList.remove('theme-btn-active');
+      }
+      safeSet(STORAGE_KEYS.THEME, mode);
+    }
+
+    // =========================================
+    // NAVIGATION & SCREENS
+    // =========================================
+    function switchTab(tab) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+
+      const screenId = 'screen-' + tab;
+      const target = document.getElementById(screenId);
+      if (target) target.classList.add('active');
+
+      const navTarget = document.getElementById('nav-' + tab);
+      if (navTarget) navTarget.classList.add('active');
+
+      if (tab === 'list') renderList();
+      if (tab === 'new') {
+        document.getElementById('formDateDisplay').textContent = getTodayFormatted();
+      }
+      if (tab === 'profile') {
+        updateProfileStats();
+      }
+    }
+
+    function openProfileScreen() {
+      updateProfileStats();
+      switchTab('profile');
+    }
+
+    function updateProfileStats() {
+      const totalLoan = customers.reduce((sum, c) => sum + parseAmount(c.loan), 0);
+      document.getElementById('profileTotalLoanSum').textContent = formatKyat(totalLoan);
+      document.getElementById('profileTotalCustomers').textContent = customers.length + ' ဦး';
+      applyUserProfileUI();
+    }
+
+    function updateProfileAvatar(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (!currentUser) currentUser = { name: 'HL User', email: 'user@example.com', avatar: '' };
+        currentUser.avatar = ev.target.result;
+        safeSet(STORAGE_KEYS.USER, currentUser);
+        applyUserProfileUI();
+        showToast('Profile ပုံပြောင်းလဲပြီးပါပြီ');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function editProfileName() {
+      showDialog({
+        title: 'အမည်ပြင်ဆင်ရန်',
+        inputs: [{ id: 'name', label: 'အမည်', value: currentUser ? currentUser.name : 'HL User' }],
+        onConfirm: (vals) => {
+          const newName = (vals.name || '').trim();
+          if (!newName) return;
+          if (!currentUser) currentUser = { name: newName, email: '', avatar: '' };
+          else currentUser.name = newName;
+          safeSet(STORAGE_KEYS.USER, currentUser);
+          applyUserProfileUI();
+          showToast('အမည်သိမ်းဆည်းပြီးပါပြီ');
+        }
+      });
+    }
+
+    function exportDataBackup() {
+      const dataStr = JSON.stringify({ customers, exportedAt: new Date().toISOString() }, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hl_ledger_backup_${getTodayFormatted()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup ဖိုင်ဒေါင်းလုဒ်လုပ်ပြီးပါပြီ');
+    }
+
+    function logoutAccount() {
+      showDialog({
+        title: 'အကောင့်မှ ထွက်မည်လား?',
+        message: 'သင့်ငွေစာရင်းများကို စက်ထဲတွင် ဆက်လက်သိမ်းဆည်းထားပါမည်။',
+        onConfirm: async () => {
+          try {
+            if (firebaseAuth) await firebaseAuth.signOut();
+          } catch (e) {}
+          currentUser = null;
+          safeSet(STORAGE_KEYS.USER, null);
+          document.getElementById('loginScreen').classList.remove('hidden-layer');
+          switchTab('list');
+          showToast('အကောင့်မှ ထွက်လိုက်ပါပြီ');
+        }
+      });
+    }
+
+    // =========================================
+    // SCREEN 1: CUSTOMER LIST & SEARCH
+    // =========================================
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderList();
+    }
+
+    function renderList() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (q) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+
+      const filtered = customers.filter((c) => {
+        return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
+      });
+
+      document.getElementById('totalCustomersBadge').textContent = customers.length + ' ဦး';
+
+      const container = document.getElementById('peopleList');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="glass-card p-6 text-center opacity-75">
+            <div class="text-3xl mb-2">📂</div>
+            <div class="text-sm font-extrabold">စာရင်းမတွေ့ရှိပါ</div>
+            <div class="text-xs font-bold mt-1">အောက်ခြေရှိ ➕ ခလုတ်မှ စာရင်းအသစ်ထည့်ပါ</div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((c) => {
+        const paidCount = (c.ledger || []).length;
+        return `
+          <div class="glass-card p-3.5 flex items-center justify-between gap-3">
+            <div onclick="openLedger('${c.id}')" class="flex-1 cursor-pointer min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-black truncate">🧑🏻 ${escapeHtml(c.name)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-yellow-400/30">${paidCount} ကြိမ်</span>
+              </div>
+              <div class="text-[11px] font-bold opacity-75 mt-1">📞 ${escapeHtml(c.phone || '-')} • ${escapeHtml(c.date || '')}</div>
+              <div class="text-xs font-black text-amber-500 mt-1">ချေးငွေ: ${formatKyat(c.loan)}</div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <button onclick="openLedger('${c.id}')" class="glass-btn-orange px-3 py-1.5 rounded-full text-[11px] font-extrabold">မှတ်တမ်း</button>
+              <button onclick="openDetail('${c.id}')" class="glass-btn-secondary px-3 py-1.5 rounded-full text-[11px] font-extrabold">အချက်လက်</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================
+    // SCREEN: LEDGER
+    // =========================================
+    function getActiveCustomer() {
+      return customers.find((c) => c.id === activeCustomerId) || null;
+    }
+
+    function openLedger(id) {
+      activeCustomerId = id;
+      renderLedger();
+      switchTab('ledger');
+    }
+
+    function renderLedger() {
+      const c = getActiveCustomer();
+      if (!c) return switchTab('list');
+
+      document.getElementById('ledgerName').textContent = '🧑🏻 ' + c.name;
+      document.getElementById('ledgerTotalLoan').textContent = formatKyat(c.loan);
+      document.getElementById('ledgerDailyInterest').textContent = formatKyat(c.daily);
+      document.getElementById('ledgerMonthlyInterest').textContent = formatKyat(c.monthly);
+
+      const tbody = document.getElementById('ledgerBody');
+      const rows = c.ledger || [];
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-5 opacity-70">ငွေသွင်းမှတ်တမ်း မရှိသေးပါ</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r) => {
+        const receiptBtn = r.receipt
+          ? `<button onclick="viewReceipt('${r.id}')" class="glass-btn-orange px-2 py-0.5 rounded-full text-[10px] font-extrabold">ကြည့်ရန်</button>`
+          : `<span class="opacity-50 text-[10px]">မရှိပါ</span>`;
+        return `
+          <tr>
+            <td>${escapeHtml(r.date)}</td>
+            <td class="text-amber-500 font-black">${formatKyat(r.amount)}</td>
+            <td>${receiptBtn}</td>
+            <td>
+              <div class="flex items-center justify-center gap-1">
+                <button onclick="editLedgerRow('${r.id}')" class="glass-btn-secondary px-2 py-0.5 rounded-lg text-[10px]">✏️</button>
+                <button onclick="deleteLedgerRow('${r.id}')" class="glass-btn-secondary px-2 py-0.5 rounded-lg text-[10px]">🗑️</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function promptAddLedgerRow(prefillAmount = '', prefillReceipt = null) {
+      const c = getActiveCustomer();
+      if (!c) return;
+      showDialog({
+        title: 'ငွေသွင်းမှတ်တမ်းအသစ်',
+        message: prefillReceipt ? 'Payment Image မှ ဖတ်ရှုထားသော ပမာဏကို စစ်ဆေးအတည်ပြုပါ။' : '',
+        inputs: [
+          { id: 'date', label: 'ရက်စွဲ', value: getTodayFormatted() },
+          { id: 'amount', label: 'သွင်းငွေပမာဏ (ကျပ်)', value: prefillAmount || c.daily || '' }
+        ],
+        onConfirm: (vals) => {
+          const amt = parseAmount(vals.amount);
+          if (!amt) {
+            showToast('ငွေပမာဏ မှန်ကန်စွာထည့်ပါ');
+            return;
+          }
+          if (!c.ledger) c.ledger = [];
+          c.ledger.push({
+            id: 'row_' + Date.now(),
+            date: (vals.date || getTodayFormatted()).trim(),
+            amount: amt,
+            receipt: prefillReceipt
+          });
+          safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+          renderLedger();
+          showToast('ငွေသွင်းမှတ်တမ်း ထည့်သွင်းပြီးပါပြီ');
+        }
+      });
+    }
+
+    function editLedgerRow(rowId) {
+      const c = getActiveCustomer();
+      if (!c) return;
+      const row = (c.ledger || []).find((r) => r.id === rowId);
+      if (!row) return;
+
+      showDialog({
+        title: 'မှတ်တမ်းပြင်ဆင်ရန်',
+        inputs: [
+          { id: 'date', label: 'ရက်စွဲ', value: row.date },
+          { id: 'amount', label: 'ပမာဏ (ကျပ်)', value: row.amount }
+        ],
+        onConfirm: (vals) => {
+          row.date = (vals.date || row.date).trim();
+          row.amount = parseAmount(vals.amount);
+          safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+          renderLedger();
+          showToast('ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+        }
+      });
+    }
+
+    function deleteLedgerRow(rowId) {
+      const c = getActiveCustomer();
+      if (!c) return;
+      showDialog({
+        title: 'မှတ်တမ်းဖျက်မည်လား?',
+        message: 'ဤငွေသွင်းမှတ်တမ်းကို ဖျက်လိုက်ပါမည်။',
+        onConfirm: () => {
+          c.ledger = (c.ledger || []).filter((r) => r.id !== rowId);
+          safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+          renderLedger();
+          showToast('မှတ်တမ်းဖျက်ပြီးပါပြီ');
+        }
+      });
+    }
+
+    function viewReceipt(rowId) {
+      const c = getActiveCustomer();
+      if (!c) return;
+      const row = (c.ledger || []).find((r) => r.id === rowId);
+      if (!row || !row.receipt) return;
+      openMediaViewer('ငွေလွှဲပြေစာ (' + row.date + ')', row.receipt, 'image');
+    }
+
+    function openEditCustomerModal() {
+      const c = getActiveCustomer();
+      if (!c) return;
+      showDialog({
+        title: 'ဖောက်သည်အချက်အလက် ပြင်ဆင်ရန်',
+        inputs: [
+          { id: 'name', label: 'အမည်', value: c.name },
+          { id: 'phone', label: 'ဖုန်းနံပါတ်', value: c.phone },
+          { id: 'loan', label: 'ချေးငွေ (ကျပ်)', value: c.loan },
+          { id: 'daily', label: 'နေ့စဉ်အတိုး (ကျပ်)', value: c.daily },
+          { id: 'monthly', label: 'လစဉ်အတိုး (ကျပ်)', value: c.monthly }
+        ],
+        onConfirm: (vals) => {
+          if (!vals.name.trim()) return showToast('အမည်ထည့်ပါ');
+          c.name = vals.name.trim();
+          c.phone = vals.phone.trim();
+          c.loan = parseAmount(vals.loan);
+          c.daily = parseAmount(vals.daily);
+          c.monthly = parseAmount(vals.monthly);
+          safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+          renderLedger();
+          showToast('အချက်အလက် ပြင်ဆင်ပြီးပါပြီ');
+        }
+      });
+    }
+
+    function openDetailFromLedger() {
+      if (activeCustomerId) openDetail(activeCustomerId);
+    }
+
+    function preprocessReceiptForOCR(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const scale = img.width < 900 ? 2 : 1;
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const contrasted = Math.min(255, Math.max(0, (gray - 128) * 1.45 + 128));
+              d[i] = d[i + 1] = d[i + 2] = contrasted;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    function normalizeOCRNumberToken(raw) {
+      let clean = String(raw || '').replace(/\s+/g, '');
+      clean = clean.replace(/[.,]\d{1,2}$/, '');
+      clean = clean.replace(/[.,]/g, '');
+      const val = parseInt(clean, 10);
+      return Number.isFinite(val) ? val : 0;
+    }
+
+    function extractKyatAmountFromOCR(text) {
+      if (!text) return '';
+      const cleanedText = text.replace(/(\d)[oO](?=\d|[.,]|\s|$)/g, '$10');
+      const currencyRegex = /[-+]?\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d{4,9}(?:[.,]\d{1,2})?)\s*\(?\s*(?:ks|mmk|kyat|ကျပ်)\s*\)?/gi;
+      const currencyMatches = [];
+      let m;
+      while ((m = currencyRegex.exec(cleanedText)) !== null) {
+        const val = normalizeOCRNumberToken(m[1]);
+        if (val >= 100 && val <= 500000000) currencyMatches.push(val);
+      }
+      if (currencyMatches.length > 0) {
+        return String(Math.max(...currencyMatches));
+      }
+
+      const fallbackRegex = /(?<![\d/:-])[-+]?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d{4,8})(?![\d/:-])/g;
+      const fallbackMatches = [];
+      while ((m = fallbackRegex.exec(cleanedText)) !== null) {
+        const val = normalizeOCRNumberToken(m[1]);
+        if (val >= 500 && val <= 500000000) fallbackMatches.push(val);
+      }
+      return fallbackMatches.length > 0 ? String(Math.max(...fallbackMatches)) : '';
+    }
+
+    async function handlePaymentImageOCR(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const dataUrl = ev.target.result;
+        showToast('ပြေစာပုံကို စစ်ဆေးနေပါသည်...');
+        let detectedAmount = '';
+
+        try {
+          if (window.Tesseract && typeof Tesseract.recognize === 'function') {
+            const processedUrl = await preprocessReceiptForOCR(dataUrl);
+            const res = await Tesseract.recognize(processedUrl, 'eng');
+            const text = (res && res.data && res.data.text) ? res.data.text : '';
+            detectedAmount = extractKyatAmountFromOCR(text);
+          }
+        } catch (err) {
+          // OCR fallback to manual confirmation with slip attached
+        }
+
+        promptAddLedgerRow(detectedAmount, dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================
+    // SCREEN: DETAIL & MEDIA VIEWER
+    // =========================================
+    function openDetail(id) {
+      activeCustomerId = id;
+      const c = getActiveCustomer();
+      if (!c) return switchTab('list');
+
+      document.getElementById('detName').textContent = c.name || '-';
+      document.getElementById('detPhone').textContent = c.phone || '-';
+      document.getElementById('detLoan').textContent = formatKyat(c.loan);
+      document.getElementById('detDaily').textContent = formatKyat(c.daily);
+      document.getElementById('detMonthly').textContent = formatKyat(c.monthly);
+
+      const m = c.media || {};
+      document.getElementById('badgeFrontStatus').textContent = m.front ? '(ရှိပါသည် • ကြည့်ရန်)' : '(မရှိသေးပါ)';
+      document.getElementById('badgeBackStatus').textContent = m.back ? '(ရှိပါသည် • ကြည့်ရန်)' : '(မရှိသေးပါ)';
+      document.getElementById('badgeBorrowerStatus').textContent = m.borrower ? '(ရှိပါသည် • ဖွင့်ကြည့်ရန်)' : '(မရှိသေးပါ)';
+
+      switchTab('detail');
+    }
+
+    function copyDetailPhone() {
+      const phone = document.getElementById('detPhone').textContent;
+      copyText(phone);
+    }
+
+    function viewDetailMedia(type) {
+      const c = getActiveCustomer();
+      if (!c) return;
+      const m = c.media || {};
+      const item = m[type];
+      if (!item) {
+        showToast('သိမ်းဆည်းထားသော ဖိုင်မရှိသေးပါ');
+        return;
+      }
+      const titles = {
+        front: 'မှတ်ပုံတင် (အရှေ့)',
+        back: 'မှတ်ပုံတင် (အနောက်)',
+        borrower: 'ငွေချေးယူသူ'
+      };
+      const isVideo = typeof item === 'string' && item.startsWith('data:video');
+      openMediaViewer(titles[type] || 'ဖိုင်ကြည့်ရှုရန်', item, isVideo ? 'video' : 'image');
+    }
+
+    function openMediaViewer(title, src, kind) {
+      document.getElementById('modalTitle').textContent = title;
+      const box = document.getElementById('modalContainer');
+      if (kind === 'video') {
+        box.innerHTML = `<video src="${src}" controls autoplay class="max-h-[60vh] w-full rounded-xl"></video>`;
+      } else {
+        box.innerHTML = `<img src="${src}" class="max-h-[60vh] max-w-full object-contain rounded-xl" alt="${escapeHtml(title)}" />`;
+      }
+      document.getElementById('mediaModal').classList.remove('hidden');
+    }
+
+    function closeMediaModal() {
+      document.getElementById('modalContainer').innerHTML = '';
+      document.getElementById('mediaModal').classList.add('hidden');
+    }
+
+    function confirmDeleteCustomer() {
+      const c = getActiveCustomer();
+      if (!c) return;
+      showDialog({
+        title: 'စာရင်းဖျက်မည်လား?',
+        message: `"${c.name}" ၏ ငွေစာရင်းနှင့် မှတ်တမ်းအားလုံးကို အပြီးတိုင် ဖျက်သိမ်းပါမည်။`,
+        onConfirm: () => {
+          customers = customers.filter((item) => item.id !== c.id);
+          safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+          activeCustomerId = null;
+          switchTab('list');
+          showToast('စာရင်းဖျက်သိမ်းပြီးပါပြီ');
+        }
+      });
+    }
+
+    // =========================================
+    // SCREEN 2: NEW CUSTOMER FORM
+    // =========================================
+    function copyPhone() {
+      const val = document.getElementById('inPhone').value.trim();
+      copyText(val);
+    }
+
+    function handleFileSelect(event, type) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        tempMedia[type] = ev.target.result;
+        const boxMap = { front: 'boxFront', back: 'boxBack', borrower: 'boxBorrower' };
+        const box = document.getElementById(boxMap[type]);
+        const isVideo = file.type.startsWith('video/');
+        const preview = isVideo
+          ? `<video src="${ev.target.result}" class="w-full h-24 object-cover rounded-xl mb-1" muted></video>`
+          : `<img src="${ev.target.result}" class="w-full h-16 object-cover rounded-xl mb-1" alt="preview" />`;
+
+        const labelText = type === 'front' ? 'အရှေ့ပုံ ✓' : type === 'back' ? 'အနောက်ပုံ ✓' : 'ဖိုင်ရွေးပြီး ✓';
+        box.innerHTML = `${preview}<span class="text-[10px] font-black text-amber-500">${labelText}</span><input type="file" accept="${type === 'borrower' ? 'image/*,video/*' : 'image/*'}" hidden onchange="handleFileSelect(event, '${type}')" />`;
+        showToast('ဖိုင်ထည့်သွင်းပြီးပါပြီ');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetNewForm() {
+      document.getElementById('inName').value = '';
+      document.getElementById('inPhone').value = '';
+      document.getElementById('inLoan').value = '';
+      document.getElementById('inDaily').value = '';
+      document.getElementById('inMonthly').value = '';
+      tempMedia = { front: null, back: null, borrower: null };
+
+      document.getElementById('boxFront').innerHTML = `<span class="text-xs font-extrabold">မှတ်ပုံတင်<br>အရှေ့ပုံ</span><input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'front')" />`;
+      document.getElementById('boxBack').innerHTML = `<span class="text-xs font-extrabold">မှတ်ပုံတင်<br>အနောက်ပုံ</span><input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'back')" />`;
+      document.getElementById('boxBorrower').innerHTML = `<span class="text-xs font-extrabold">ငွေချေးယူသူ<br>Image / Video</span><input type="file" accept="image/*,video/*" hidden onchange="handleFileSelect(event, 'borrower')" />`;
+    }
+
+    function saveNewCustomer() {
+      const name = document.getElementById('inName').value.trim();
+      const phone = document.getElementById('inPhone').value.trim();
+      const loan = parseAmount(document.getElementById('inLoan').value);
+      const daily = parseAmount(document.getElementById('inDaily').value);
+      const monthly = parseAmount(document.getElementById('inMonthly').value);
+
+      if (!name) {
+        showToast('အမည် ထည့်သွင်းပါ');
+        return;
+      }
+
+      const newCust = {
+        id: 'cust_' + Date.now(),
+        name,
+        phone,
+        loan,
+        daily,
+        monthly,
+        date: getTodayFormatted(),
+        media: { ...tempMedia },
+        ledger: []
+      };
+
+      customers.unshift(newCust);
+      safeSet(STORAGE_KEYS.CUSTOMERS, customers);
+      resetNewForm();
+      switchTab('list');
+      showToast('စာရင်းအသစ် သိမ်းဆည်းပြီးပါပြီ');
+    }
+
+    // =========================================
+    // SCREEN 3: CALCULATOR & HISTORY DRAWER
+    // =========================================
+    let calcCurrent = '0';
+    let calcExpression = '';
+    let calcJustEvaluated = false;
+
+    function updateCalcUI() {
+      document.getElementById('calcDisplay').textContent = calcCurrent;
+      document.getElementById('calcExpr').textContent = calcExpression || '0';
+    }
+
+    function calcNum(val) {
+      if (calcJustEvaluated) {
+        calcCurrent = val === '.' ? '0.' : (val === '00' ? '0' : val);
+        calcExpression = '';
+        calcJustEvaluated = false;
+      } else {
+        if (val === '.' && calcCurrent.includes('.')) return;
+        if (calcCurrent === '0' && val !== '.') {
+          calcCurrent = val === '00' ? '0' : val;
+        } else {
+          calcCurrent += val;
+        }
+      }
+      updateCalcUI();
+    }
+
+    function calcOp(op) {
+      if (calcJustEvaluated) {
+        calcExpression = calcCurrent + ' ' + op + ' ';
+        calcJustEvaluated = false;
+      } else {
+        calcExpression += calcCurrent + ' ' + op + ' ';
+      }
+      calcCurrent = '0';
+      updateCalcUI();
+    }
+
+    function calcClear() {
+      calcCurrent = '0';
+      calcExpression = '';
+      calcJustEvaluated = false;
+      updateCalcUI();
+    }
+
+    function calcBackspace() {
+      if (calcJustEvaluated) return calcClear();
+      if (calcCurrent.length <= 1) calcCurrent = '0';
+      else calcCurrent = calcCurrent.slice(0, -1);
+      updateCalcUI();
+    }
+
+    function calcPercent() {
+      const n = parseFloat(calcCurrent) || 0;
+      calcCurrent = String(n / 100);
+      updateCalcUI();
+    }
+
+    function calcEquals() {
+      const fullExpr = (calcExpression + calcCurrent).trim();
+      if (!fullExpr) return;
+      try {
+        const sanitized = fullExpr.replace(/[^0-9+\-*/.() ]/g, '');
+        const result = Function('"use strict"; return (' + sanitized + ')')();
+        if (!isFinite(result)) throw new Error('Invalid');
+        const rounded = Math.round(result * 1000000) / 1000000;
+        const prettyExpr = fullExpr.replace(/\*/g, '×').replace(/\//g, '÷');
+
+        calcHistory.unshift({ id: 'h_' + Date.now(), expr: prettyExpr, result: String(rounded) });
+        if (calcHistory.length > 40) calcHistory.pop();
+        safeSet(STORAGE_KEYS.CALC_HIST, calcHistory);
+
+        calcExpression = prettyExpr + ' =';
+        calcCurrent = String(rounded);
+        calcJustEvaluated = true;
+        updateCalcUI();
+      } catch (e) {
+        showToast('တွက်ချက်မှု မမှန်ကန်ပါ');
+      }
+    }
+
+    function toggleHistoryDrawer() {
+      const drawer = document.getElementById('historyDrawer');
+      drawer.classList.toggle('open');
+      if (drawer.classList.contains('open')) renderCalcHistory();
+    }
+
+    function toggleHistoryEdit() {
+      const drawer = document.getElementById('historyDrawer');
+      const isEditing = drawer.classList.toggle('editing');
+      document.getElementById('histEditBtn').textContent = isEditing ? 'ပြီးပါပြီ' : 'ပြင်မည်';
+      document.getElementById('histDeleteSelectedBtn').classList.toggle('hidden', !isEditing);
+    }
+
+    function renderCalcHistory() {
+      const list = document.getElementById('historyList');
+      if (calcHistory.length === 0) {
+        list.innerHTML = `<div class="text-center text-xs font-bold opacity-65 py-8">တွက်ချက်မှုမှတ်တမ်း မရှိသေးပါ</div>`;
+        return;
+      }
+      list.innerHTML = calcHistory.map((h) => `
+        <div class="glass-input-pill px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <input type="checkbox" class="hist-check" value="${h.id}" />
+          <div onclick="useHistoryResult('${h.result}')" class="flex-1 text-right cursor-pointer">
+            <div class="text-[11px] font-bold opacity-70">${escapeHtml(h.expr)}</div>
+            <div class="text-base font-black text-amber-500">= ${escapeHtml(h.result)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function useHistoryResult(val) {
+      calcCurrent = String(val);
+      calcExpression = '';
+      calcJustEvaluated = false;
+      updateCalcUI();
+      toggleHistoryDrawer();
+    }
+
+    function deleteSelectedHistory() {
+      const checked = Array.from(document.querySelectorAll('.hist-check:checked')).map((el) => el.value);
+      if (checked.length === 0) {
+        showToast('ဖျက်မည့်မှတ်တမ်း ရွေးချယ်ပါ');
+        return;
+      }
+      calcHistory = calcHistory.filter((h) => !checked.includes(h.id));
+      safeSet(STORAGE_KEYS.CALC_HIST, calcHistory);
+      renderCalcHistory();
+      showToast('ရွေးချယ်ထားသော မှတ်တမ်းများ ဖျက်ပြီးပါပြီ');
+    }
+
+    // =========================================
+    // BOOTSTRAP APP
+    // =========================================
+    ['click', 'keydown', 'touchstart'].forEach((evt) => {
+      document.addEventListener(evt, () => {
+        if (currentUser && !pendingOtpSession) touchLastActive();
+      }, { passive: true });
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = safeGet(STORAGE_KEYS.THEME, 'light');
+      setAppTheme(savedTheme);
+      document.getElementById('formDateDisplay').textContent = getTodayFormatted();
+      renderList();
+      updateCalcUI();
+      startSplashSequence();
+    });
+  </script>
+</body>
+</html>
